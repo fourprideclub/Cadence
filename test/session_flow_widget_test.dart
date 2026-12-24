@@ -22,6 +22,9 @@ void main() {
       );
 
   testWidgets('Home shows local stats, facts and video guides', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     await tester.pumpWidget(
       app(HomeTab(storage: storage, onJumpToConfigure: () {})),
     );
@@ -31,13 +34,31 @@ void main() {
     expect(find.text('Did You Know?'), findsOneWidget);
     expect(find.text('The diaphragm is always at work'), findsOneWidget);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -1800));
+    final homeScrollable = find.byType(Scrollable).first;
+
+    await tester.scrollUntilVisible(
+      find.text('Watch & Learn'),
+      300,
+      scrollable: homeScrollable,
+    );
     await tester.pumpAndSettle();
+
     expect(find.text('Watch & Learn'), findsOneWidget);
-    expect(find.text('Diaphragmatic Breathing Basics'), findsOneWidget);
-    expect(find.text('Practice a Comfortable Belly Breath'), findsOneWidget);
-    expect(find.text('Breathing Posture and Rib Movement'), findsOneWidget);
-    expect(find.text('Easy Paced Breathing Practice'), findsOneWidget);
+
+    for (final title in const [
+      'Diaphragmatic Breathing Basics',
+      'Practice a Comfortable Belly Breath',
+      'Breathing Posture and Rib Movement',
+      'Easy Paced Breathing Practice',
+    ]) {
+      await tester.scrollUntilVisible(
+        find.text(title),
+        300,
+        scrollable: homeScrollable,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+    }
   });
 
   testWidgets('Configure tab exposes choices and saves audio setting',
@@ -64,15 +85,31 @@ void main() {
   });
 
   testWidgets('Progress confirms before deleting local data', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     await tester.pumpWidget(app(ProgressTab(storage: storage)));
 
+    final progressScrollable = find.byType(Scrollable).first;
     final deleteButton = find.text('Delete All Local Data');
-    await tester.ensureVisible(deleteButton);
+
+    await tester.scrollUntilVisible(
+      deleteButton,
+      300,
+      scrollable: progressScrollable,
+    );
+    await tester.pumpAndSettle();
+
     await tester.tap(deleteButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Delete all local data?'), findsOneWidget);
-    expect(find.text('This removes saved session summaries and your session preferences from this phone.'), findsOneWidget);
+    expect(
+      find.text(
+        'This removes saved session summaries and your session preferences from this phone.',
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
