@@ -2,33 +2,44 @@
 
 Cadence is a camera-guided diaphragmatic breathing tool for everyday wellbeing and breath training. It helps users observe a live breathing rhythm, follow a comfortable pace, and keep a private on-device history of completed sessions.
 
+Submission for the **DEV.to Presage SmartSpectra SDK Challenge: Round Two** (`#presagechallenge`)  
+Submission date: December 24, 2026
+
+## Demo & Screenshots
+
+Demo video: `ADD_DEMO_VIDEO_LINK_HERE`
+
+| Onboarding & Consent | Home | Configure | Live Session | Progress |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Onboarding](assets/screenshots/onboarding.png) | ![Home](assets/screenshots/home.png) | ![Configure](assets/screenshots/configure.png) | ![Live Session](assets/screenshots/session.png) | ![Progress](assets/screenshots/progress.png) |
+
 ## Features
 
-- Animated splash experience and three-step onboarding
-- Camera-guided live breath waveform powered by SmartSpectra
+- Animated splash experience and three-step onboarding with interactive research FAQ cards
+- Camera-guided live breath waveform, pulse, and 60-second HRV calibration powered by SmartSpectra
 - 90-second, 2-minute, and 5-minute session options
-- Downshift, coherent, box, and adaptive pacing patterns
+- Downshift (4-6), coherent (5-5), box (4-4-4-4), and adaptive pacing patterns
 - Optional eyes-closed sound and haptic cues
 - On-device session summaries, streaks, and smoothness trends
-- Weekly breathing progress, recent-session history, and local-data deletion
-- Emerald Material 3 design system with rounded, accessible controls
+- Weekly breathing progress, recent-session history, and one-tap local-data deletion
+- Emerald Material 3 light design system with rounded, accessible controls
 
-## Privacy
+## Privacy & Data Handling
 
-Cadence is designed for everyday wellbeing, posture, and breath-control practice. It is not a medical or diagnostic tool.
+Cadence is designed for everyday wellbeing, posture, and breath-control practice. It is not a medical or diagnostic tool and makes no diagnosis or treatment claims.
 
 - Camera frames are processed only during an active session
-- Raw video frames are not saved
-- Session summaries remain on the user's device
-- SmartSpectra telemetry is disabled by default
-- Users can delete all local data from the Progress tab
+- Raw video frames are never saved or uploaded
+- Session summaries and preferences remain strictly on the user's device
+- Cadence explicitly disables SmartSpectra SDK telemetry (`enableTelemetry = false`) at startup
+- Users can delete all local data at any time from the Progress tab
 
 ## Requirements
 
-- Flutter 3.44 or newer
-- Android API 28+ with a physical device for camera sessions
+- Flutter 3.44 or newer (Dart SDK `>=3.3.0 <4.0.0`)
+- Android API 28+ (`minSdk = 28`) with a physical device for camera sessions
 - iOS 17+ with a physical device for camera sessions
-- A SmartSpectra API key for live measurement
+- A Presage SmartSpectra API key for live measurement
 
 ## Setup
 
@@ -38,7 +49,7 @@ Install dependencies:
 flutter pub get
 ```
 
-Create a SmartSpectra API key in a secure environment. Run the app with a compile-time key:
+Run the app on a physical device with your SmartSpectra API key passed at compile time:
 
 ```sh
 flutter run --dart-define=SMARTSPECTRA_API_KEY=your_api_key
@@ -58,22 +69,20 @@ Run unit and widget tests:
 flutter test
 ```
 
-Build an Android APK:
+Build an Android release APK:
 
 ```sh
 flutter build apk --release --dart-define=SMARTSPECTRA_API_KEY=your_api_key
 ```
 
+> **Note on Android `compileSdk`:** `com.presagetech:smartspectra:3.4.0` requires `compileSdk >= 36.1`. In this repository, the GitHub Actions workflow patches `smartspectra_flutter`'s `android/build.gradle` to `compileSdk 37` after `flutter pub get` so `:smartspectra_flutter:checkReleaseAarMetadata` passes cleanly.
+
 ## GitHub Actions
 
-The Android workflow runs dependency resolution, analysis, tests, and a release APK build on pushes and manual workflow dispatches.
+The Android workflow runs dependency resolution, the `smartspectra_flutter` `compileSdk` patch, static analysis, unit and widget tests, and a release APK build on pushes and manual workflow dispatches.
 
-Add `SMARTSPECTRA_API_KEY` as a repository secret before building live camera sessions. The APK can still be built without a secret, but live measurement will require the key at runtime configuration.
+Add `SMARTSPECTRA_API_KEY` as a repository secret under **Settings > Secrets and variables > Actions** before building for live camera sessions. The APK can still be built without the secret, but live measurement requires the key at build time.
 
-## Platform permissions
+## Platform Permissions
 
-Android requests camera and internet access. iOS includes a camera usage description explaining that Cadence uses the camera during a live session and does not save frames.
-
-
-Submission for dev.to Pressage Hackaton
-submission date: 23-12-2026
+Android requests camera and internet access (`CAMERA`, `INTERNET`). iOS includes a camera usage description explaining that Cadence uses the camera only during a live session and does not save frames.

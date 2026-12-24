@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/session_config.dart';
 import '../services/local_storage_service.dart';
@@ -49,6 +50,40 @@ class _ConfigureTabState extends State<ConfigureTab> {
     if (!mounted) return;
     widget.onSessionReturned?.call();
     setState(() => _config = widget.storage.loadConfig());
+  }
+
+  Future<void> _openPatternGuide(BreathPattern pattern) async {
+    final query = switch (pattern) {
+      BreathPattern.downshift46 =>
+        'beginner diaphragmatic breathing 4 second inhale 6 second exhale',
+      BreathPattern.coherent55 =>
+        'beginner diaphragmatic breathing 5 5 coherent breathing',
+      BreathPattern.box4444 =>
+        'beginner diaphragmatic box breathing 4 4 4 4',
+      BreathPattern.adaptive =>
+        'beginner adaptive diaphragmatic breathing technique',
+    };
+    final uri = Uri.https(
+      'www.youtube.com',
+      '/results',
+      {'search_query': query},
+    );
+
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) _showGuideLaunchError();
+    } catch (_) {
+      if (mounted) _showGuideLaunchError();
+    }
+  }
+
+  void _showGuideLaunchError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not open YouTube right now.')),
+    );
   }
 
   @override
@@ -121,6 +156,7 @@ class _ConfigureTabState extends State<ConfigureTab> {
               pattern: pattern,
               selected: _config.pattern == pattern,
               onTap: () => _updateConfig(_config.copyWith(pattern: pattern)),
+              onWatchGuide: () => _openPatternGuide(pattern),
             ),
           const SizedBox(height: 10),
           Card(
@@ -175,11 +211,13 @@ class _PatternCard extends StatelessWidget {
     required this.pattern,
     required this.selected,
     required this.onTap,
+    required this.onWatchGuide,
   });
 
   final BreathPattern pattern;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback onWatchGuide;
 
   String get _title => switch (pattern) {
         BreathPattern.downshift46 => '4-6 Downshift',
@@ -234,6 +272,13 @@ class _PatternCard extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'Watch $_title guide on YouTube',
+                onPressed: onWatchGuide,
+                icon: const Icon(Icons.play_circle_outline_rounded),
+                color: CadenceColors.primary,
+                visualDensity: VisualDensity.compact,
               ),
               Icon(
                 selected
