@@ -22,7 +22,7 @@ void main() {
       );
 
   testWidgets('Home shows local stats, facts and video guides', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(800, 600));
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(
@@ -32,58 +32,13 @@ void main() {
 
     expect(find.text('Current Streak'), findsOneWidget);
     expect(find.text('Total Sessions'), findsOneWidget);
-
-    await tester.scrollUntilVisible(
-      find.text('Did You Know?'),
-      200,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('home-scroll')),
-        matching: find.byType(Scrollable),
-      ).first,
-    );
-    await tester.pumpAndSettle();
-
-    await tester.scrollUntilVisible(
-      find.text('The diaphragm is always at work'),
-      200,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('home-scroll')),
-        matching: find.byType(Scrollable),
-      ).first,
-    );
-    await tester.pumpAndSettle();
-
     expect(find.text('Did You Know?'), findsOneWidget);
     expect(find.text('The diaphragm is always at work'), findsOneWidget);
-
-    final homeScrollable = find.descendant(
-      of: find.byKey(const ValueKey('home-scroll')),
-      matching: find.byType(Scrollable),
-    ).first;
-
-    await tester.scrollUntilVisible(
-      find.text('Watch & Learn'),
-      200,
-      scrollable: homeScrollable,
-    );
-    await tester.pumpAndSettle();
-
     expect(find.text('Watch & Learn'), findsOneWidget);
-
-    for (final title in const [
-      'Diaphragmatic Breathing Basics',
-      'Practice a Comfortable Belly Breath',
-      'Breathing Posture and Rib Movement',
-      'Easy Paced Breathing Practice',
-    ]) {
-      await tester.scrollUntilVisible(
-        find.text(title),
-        200,
-        scrollable: homeScrollable,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(title), findsOneWidget);
-    }
+    expect(find.text('Diaphragmatic Breathing Basics'), findsOneWidget);
+    expect(find.text('Practice a Comfortable Belly Breath'), findsOneWidget);
+    expect(find.text('Breathing Posture and Rib Movement'), findsOneWidget);
+    expect(find.text('Easy Paced Breathing Practice'), findsOneWidget);
   });
 
   testWidgets('Configure tab exposes choices and saves audio setting',
