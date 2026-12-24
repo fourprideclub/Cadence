@@ -52,6 +52,10 @@ void main() {
     expect(find.text('5-5 Coherent'), findsOneWidget);
     expect(find.text('Box 4-4-4-4'), findsOneWidget);
     expect(find.text('Adaptive'), findsOneWidget);
+    expect(find.byTooltip('Watch 4-6 Downshift guide on YouTube'), findsOneWidget);
+    expect(find.byTooltip('Watch 5-5 Coherent guide on YouTube'), findsOneWidget);
+    expect(find.byTooltip('Watch Box 4-4-4-4 guide on YouTube'), findsOneWidget);
+    expect(find.byTooltip('Watch Adaptive guide on YouTube'), findsOneWidget);
 
     await tester.ensureVisible(find.text('5 min'));
     await tester.tap(find.text('5 min'));
