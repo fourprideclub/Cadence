@@ -29,6 +29,7 @@ class _HomeTabState extends State<HomeTab> {
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
+        key: const ValueKey('home-scroll'),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [

@@ -28,17 +28,42 @@ void main() {
     await tester.pumpWidget(
       app(HomeTab(storage: storage, onJumpToConfigure: () {})),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('Current Streak'), findsOneWidget);
     expect(find.text('Total Sessions'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Did You Know?'),
+      200,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('home-scroll')),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('The diaphragm is always at work'),
+      200,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('home-scroll')),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('Did You Know?'), findsOneWidget);
     expect(find.text('The diaphragm is always at work'), findsOneWidget);
 
-    final homeScrollable = find.byType(Scrollable).first;
+    final homeScrollable = find.descendant(
+      of: find.byKey(const ValueKey('home-scroll')),
+      matching: find.byType(Scrollable),
+    ).first;
 
     await tester.scrollUntilVisible(
       find.text('Watch & Learn'),
-      300,
+      200,
       scrollable: homeScrollable,
     );
     await tester.pumpAndSettle();
@@ -53,7 +78,7 @@ void main() {
     ]) {
       await tester.scrollUntilVisible(
         find.text(title),
-        300,
+        200,
         scrollable: homeScrollable,
       );
       await tester.pumpAndSettle();
