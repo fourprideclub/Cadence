@@ -61,5 +61,54 @@ void main() {
       expect(analyzer.currentMetrics.breathingRate, isNull);
       expect(analyzer.currentMetrics.isHrvCalibrated, isFalse);
     });
+
+    test('keeps a rolling 900-sample window for multi-cycle traces', () {
+      final analyzer = BreathAnalyzer();
+
+      for (var index = 0; index < 1200; index++) {
+        analyzer.addTraceSample(
+          math.sin(2 * math.pi * index / 120),
+          timestampMs: index * 33,
+        );
+      }
+
+      expect(analyzer.currentMetrics.recentTrace, hasLength(900));
+      expect(analyzer.currentMetrics.recentTrace.reduce(math.min), lessThan(-0.95));
+      expect(analyzer.currentMetrics.recentTrace.reduce(math.max), greaterThan(0.95));
+    });
+
+    test('detrending removes a cumulative ramp while preserving cycles', () {
+      final analyzer = BreathAnalyzer();
+
+      for (var index = 0; index < 900; index++) {
+        analyzer.addTraceSample(
+          index / 900 + math.sin(2 * math.pi * index / 120),
+          timestampMs: index * 33,
+        );
+      }
+
+      final trace = analyzer.currentMetrics.recentTrace;
+      expect(trace.reduce(math.min), lessThan(-0.95));
+      expect(trace.reduce(math.max), greaterThan(0.95));
+      final endPointDifference = trace.last - trace.first;
+      expect(endPointDifference, lessThan(0.5));
+      expect(endPointDifference, greaterThan(-0.5));
+    });
+
+    test('resetBreathingSignal clears trace and phase', () {
+      final analyzer = BreathAnalyzer();
+      analyzer.updateVitals(pulseRate: 72, rmssd: 18);
+
+      for (var index = 0; index < 20; index++) {
+        analyzer.addTraceSample(index.toDouble(), timestampMs: index * 100);
+      }
+      analyzer.resetBreathingSignal();
+
+      expect(analyzer.currentMetrics.recentTrace, isEmpty);
+      expect(analyzer.currentMetrics.isInhaling, isFalse);
+      expect(analyzer.currentMetrics.exhaleInhaleRatio, 1);
+      expect(analyzer.currentMetrics.pulseRate, 72);
+      expect(analyzer.currentMetrics.isHrvCalibrated, isTrue);
+    });
   });
 }

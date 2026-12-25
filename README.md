@@ -11,7 +11,7 @@ Demo video: `ADD_DEMO_VIDEO_LINK_HERE`
 
 ![Cadence breathing coach cover](assets/screenshots/cover.jpg)
 
-| Onboarding & Consent | Home | Configure | Progress |
+| Onboarding & Consent | Home Screen | Configure | Progress |
 | :---: | :---: | :---: | :---: |
 | ![Cadence onboarding and consent screen](assets/screenshots/onboarding.jpg) | ![Cadence Home tab](assets/screenshots/home.jpg) | ![Cadence breathing configuration](assets/screenshots/configure.jpg) | ![Cadence progress tab](assets/screenshots/progress.jpg) |
 
