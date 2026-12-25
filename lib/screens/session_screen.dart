@@ -48,17 +48,17 @@ class _SessionScreenState extends State<SessionScreen> {
   bool _isRunning = false;
   bool _isFinishing = false;
   bool _audioEnabled = false;
+  bool _trackingLost = false;
   bool? _previousPhase;
   int _remainingSeconds = 0;
   DateTime? _sessionStartedAt;
+  DateTime? _lastTraceReceivedAt;
   double? _startBreathingRate;
   double? _endBreathingRate;
   double? _firstRmssd;
   double? _latestRmssd;
   double _ratioTotal = 0;
   int _ratioSamples = 0;
-  double _smoothnessTotal = 0;
-  int _smoothnessSamples = 0;
 
   @override
   void initState() {
@@ -133,6 +133,7 @@ class _SessionScreenState extends State<SessionScreen> {
     if (!_isPrepared || !_previewReady || !_cameraGranted || _isStarting || _isRunning) {
       return;
     }
+    _resetSessionSignalState();
     _isStarting = true;
     try {
       await _spectra.start();
@@ -148,6 +149,7 @@ class _SessionScreenState extends State<SessionScreen> {
           timer.cancel();
           return;
         }
+        _checkTraceFreshness();
         if (_remainingSeconds <= 1) {
           setState(() => _remainingSeconds = 0);
           unawaited(_finishSession());
@@ -163,6 +165,16 @@ class _SessionScreenState extends State<SessionScreen> {
 
   void _onMetrics(SmartSpectraMetrics update) {
     if (!mounted) return;
+    if (update.breathingTrace.isNotEmpty) {
+      if (_trackingLost) {
+        _analyzer.resetBreathingSignal();
+        _metrics = _analyzer.currentMetrics;
+        _trackingLost = false;
+        _framingHint = null;
+        _previousPhase = null;
+      }
+      _lastTraceReceivedAt = DateTime.now();
+    }
     for (final sample in update.breathingTrace) {
       _metrics = _analyzer.addTraceSample(
         sample.value,
@@ -194,12 +206,12 @@ class _SessionScreenState extends State<SessionScreen> {
     if (update.breathingTrace.isNotEmpty) {
       _ratioTotal += _metrics.exhaleInhaleRatio;
       _ratioSamples++;
-      _smoothnessTotal += _metrics.smoothnessScore;
-      _smoothnessSamples++;
     }
 
     final previousPhase = _previousPhase;
-    if (previousPhase != null && previousPhase != _metrics.isInhaling) {
+    if (!_trackingLost &&
+        previousPhase != null &&
+        previousPhase != _metrics.isInhaling) {
       unawaited(
         _audioCues.onPhaseChange(
           isInhaling: _metrics.isInhaling,
@@ -207,13 +219,20 @@ class _SessionScreenState extends State<SessionScreen> {
         ),
       );
     }
-    _previousPhase = _metrics.isInhaling;
+    _previousPhase = _trackingLost ? null : _metrics.isInhaling;
     setState(() {});
   }
 
   void _onValidation(ValidationStatus validation) {
     if (!mounted) return;
     setState(() {
+      if (!validation.isOk) {
+        _markTrackingLost(
+          validation.hint.isEmpty
+              ? 'Waiting for a clear breathing signal.'
+              : validation.hint,
+        );
+      }
       _framingHint = validation.isOk || validation.hint.isEmpty
           ? null
           : validation.hint;
@@ -224,6 +243,44 @@ class _SessionScreenState extends State<SessionScreen> {
         baevskyStressIndex: _metrics.baevskyStressIndex,
         framingHint: _framingHint,
       );
+    });
+  }
+
+  void _resetSessionSignalState() {
+    _analyzer.reset();
+    _metrics = _analyzer.currentMetrics;
+    _trackingLost = false;
+    _framingHint = null;
+    _lastTraceReceivedAt = null;
+    _previousPhase = null;
+    _remainingSeconds = widget.config.durationSeconds;
+    _startBreathingRate = null;
+    _endBreathingRate = null;
+    _firstRmssd = null;
+    _latestRmssd = null;
+    _ratioTotal = 0;
+    _ratioSamples = 0;
+  }
+
+  void _markTrackingLost(String hint) {
+    if (_trackingLost) return;
+    _analyzer.resetBreathingSignal();
+    _metrics = _analyzer.currentMetrics;
+    _trackingLost = true;
+    _framingHint = hint;
+    _lastTraceReceivedAt = null;
+    _previousPhase = null;
+  }
+
+  void _checkTraceFreshness() {
+    if (!_isRunning || _trackingLost) return;
+    final lastTrace = _lastTraceReceivedAt ?? _sessionStartedAt;
+    if (lastTrace == null ||
+        DateTime.now().difference(lastTrace) <= const Duration(seconds: 3)) {
+      return;
+    }
+    setState(() {
+      _markTrackingLost('Waiting for a breathing signal. Check your framing.');
     });
   }
 
@@ -263,9 +320,7 @@ class _SessionScreenState extends State<SessionScreen> {
       avgExhaleInhaleRatio: _ratioSamples == 0
           ? _metrics.exhaleInhaleRatio
           : _ratioTotal / _ratioSamples,
-      smoothnessScore: _smoothnessSamples == 0
-          ? _metrics.smoothnessScore
-          : _smoothnessTotal / _smoothnessSamples,
+      smoothnessScore: _metrics.smoothnessScore,
       startBreathingRate: _startBreathingRate,
       endBreathingRate: _endBreathingRate,
       hrvRmssdDelta: _firstRmssd != null && _latestRmssd != null
@@ -397,7 +452,7 @@ class _SessionScreenState extends State<SessionScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  _metrics.recentTrace.length < 2
+                  _trackingLost || _metrics.recentTrace.length < 2
                       ? 'Finding your rhythm'
                       : _metrics.isInhaling
                           ? 'Inhale'

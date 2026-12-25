@@ -17,10 +17,11 @@
 
 Demo video: `ADD_DEMO_VIDEO_LINK_HERE`
 
-<!-- Optionally embed screenshots from your repo or DEV uploads:
-![Onboarding](https://raw.githubusercontent.com/scrypt888/Cadence/main/assets/screenshots/onboarding.png)
-![Live Session](https://raw.githubusercontent.com/scrypt888/Cadence/main/assets/screenshots/session.png)
--->
+![Cadence breathing coach cover](https://raw.githubusercontent.com/scrypt888/Cadence/main/assets/screenshots/cover.jpg)
+
+| Onboarding & Consent | Home | Configure | Progress |
+| :---: | :---: | :---: | :---: |
+| ![Cadence onboarding and consent screen](https://raw.githubusercontent.com/scrypt888/Cadence/main/assets/screenshots/onboarding.jpg) | ![Cadence Home tab](https://raw.githubusercontent.com/scrypt888/Cadence/main/assets/screenshots/home.jpg) | ![Cadence breathing configuration](https://raw.githubusercontent.com/scrypt888/Cadence/main/assets/screenshots/configure.jpg) | ![Cadence progress tab](https://raw.githubusercontent.com/scrypt888/Cadence/main/assets/screenshots/progress.jpg) |
 
 ## Code
 
