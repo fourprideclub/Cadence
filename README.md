@@ -9,9 +9,11 @@ Submission date: December 24, 2026
 
 Demo video: `ADD_DEMO_VIDEO_LINK_HERE`
 
-| Onboarding & Consent | Home | Configure | Live Session | Progress |
-| :---: | :---: | :---: | :---: | :---: |
-| ![Onboarding](assets/screenshots/onboarding.png) | ![Home](assets/screenshots/home.png) | ![Configure](assets/screenshots/configure.png) | ![Live Session](assets/screenshots/session.png) | ![Progress](assets/screenshots/progress.png) |
+![Cadence breathing coach cover](assets/screenshots/cover.jpg)
+
+| Onboarding & Consent | Home | Configure | Progress |
+| :---: | :---: | :---: | :---: |
+| ![Cadence onboarding and consent screen](assets/screenshots/onboarding.jpg) | ![Cadence Home tab](assets/screenshots/home.jpg) | ![Cadence breathing configuration](assets/screenshots/configure.jpg) | ![Cadence progress tab](assets/screenshots/progress.jpg) |
 
 ## Features
 
