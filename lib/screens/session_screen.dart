@@ -36,6 +36,7 @@ class _SessionScreenState extends State<SessionScreen> {
   StreamSubscription<SmartSpectraMetrics>? _metricsSubscription;
   StreamSubscription<ValidationStatus>? _validationSubscription;
   StreamSubscription<SmartSpectraException>? _errorSubscription;
+  StreamSubscription<ProcessingStatus>? _statusSubscription;
   Timer? _countdownTimer;
 
   BreathMetrics _metrics = const BreathMetrics.initial();
@@ -49,6 +50,7 @@ class _SessionScreenState extends State<SessionScreen> {
   bool _isFinishing = false;
   bool _audioEnabled = false;
   bool _trackingLost = false;
+  ProcessingStatus _sdkStatus = ProcessingStatus.idle;
   bool? _previousPhase;
   int _remainingSeconds = 0;
   DateTime? _sessionStartedAt;
@@ -78,6 +80,7 @@ class _SessionScreenState extends State<SessionScreen> {
     _errorSubscription = _spectra.errors.listen(
       (error) => _setSessionError(error.toString()),
     );
+    _statusSubscription = _spectra.status.listen(_onSdkStatus);
   }
 
   Future<void> _prepareSdk() async {
@@ -250,6 +253,7 @@ class _SessionScreenState extends State<SessionScreen> {
     _analyzer.reset();
     _metrics = _analyzer.currentMetrics;
     _trackingLost = false;
+    _sdkStatus = ProcessingStatus.starting;
     _framingHint = null;
     _lastTraceReceivedAt = null;
     _previousPhase = null;
@@ -353,12 +357,26 @@ class _SessionScreenState extends State<SessionScreen> {
     );
   }
 
+  void _onSdkStatus(ProcessingStatus status) {
+    if (!mounted) return;
+    setState(() {
+      _sdkStatus = status;
+      if (status == ProcessingStatus.error) {
+        _sessionError = 'SmartSpectra stopped after a camera or SDK error.';
+        _markTrackingLost('Waiting for the camera to recover.');
+      } else if (status == ProcessingStatus.running) {
+        _sessionError = null;
+      }
+    });
+  }
+
   @override
   void dispose() {
     _countdownTimer?.cancel();
     _metricsSubscription?.cancel();
     _validationSubscription?.cancel();
     _errorSubscription?.cancel();
+    _statusSubscription?.cancel();
     _audioCues.dispose();
     if (_isRunning || _isStarting) unawaited(_spectra.stop());
     super.dispose();
@@ -425,9 +443,13 @@ class _SessionScreenState extends State<SessionScreen> {
             ] else ...[
               const SizedBox(height: 10),
               _SessionNotice(
-                message: _isRunning
-                    ? 'Keep the camera steady and breathe comfortably.'
-                    : 'Frames are processed on-device. The SDK contacts Presage to verify its key and load its model.',
+                message: _sdkStatus == ProcessingStatus.starting
+                    ? 'Starting the camera. Keep your face and upper chest in view.'
+                    : _isRunning && _lastTraceReceivedAt == null
+                        ? 'Waiting for a breathing trace. Keep the camera steady and avoid talking or moving.'
+                        : _isRunning
+                            ? 'Keep the camera steady and breathe comfortably.'
+                            : 'Frames are processed on-device. The SDK contacts Presage to verify its key and load its model.',
                 isError: false,
               ),
             ],
