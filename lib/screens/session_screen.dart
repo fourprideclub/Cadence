@@ -42,6 +42,7 @@ class _SessionScreenState extends State<SessionScreen> {
   BreathMetrics _metrics = const BreathMetrics.initial();
   String? _framingHint;
   String? _sessionError;
+  String? _sdkErrorDetails;
   bool _isPrepared = false;
   bool _previewReady = false;
   bool _cameraGranted = false;
@@ -74,14 +75,22 @@ class _SessionScreenState extends State<SessionScreen> {
   void _listenToSdk() {
     _metricsSubscription = _spectra.metrics.listen(
       _onMetrics,
-      onError: (Object error) => _setSessionError(error.toString()),
+      onError: _handleSdkFailure,
     );
     _validationSubscription = _spectra.validation.listen(_onValidation);
-    _errorSubscription = _spectra.errors.listen(
-      (error) => _setSessionError(error.toString()),
-    );
+    _errorSubscription = _spectra.errors.listen(_handleSdkFailure);
     _statusSubscription = _spectra.status.listen(_onSdkStatus);
   }
+
+  SmartSpectraConfig get _smartSpectraConfig => SmartSpectraConfig(
+        apiKey: _apiKey,
+        metrics: const {
+          SmartSpectraMetric.breathing,
+          SmartSpectraMetric.cardio,
+        },
+        enableTelemetry: false,
+        previewEnabled: true,
+      );
 
   Future<void> _prepareSdk() async {
     if (_apiKey.trim().isEmpty) {
@@ -103,17 +112,7 @@ class _SessionScreenState extends State<SessionScreen> {
         return;
       }
       _cameraGranted = true;
-      await _spectra.configure(
-        SmartSpectraConfig(
-          apiKey: _apiKey,
-          metrics: const {
-            SmartSpectraMetric.breathing,
-            SmartSpectraMetric.cardio,
-          },
-          enableTelemetry: false,
-          previewEnabled: true,
-        ),
-      );
+      await _spectra.configure(_smartSpectraConfig);
       if (!mounted) return;
       setState(() {
         _isPrepared = true;
@@ -121,7 +120,7 @@ class _SessionScreenState extends State<SessionScreen> {
       });
       await _startWhenReady();
     } catch (error) {
-      _setSessionError(error.toString());
+      _handleSdkFailure(error);
     }
   }
 
@@ -147,22 +146,61 @@ class _SessionScreenState extends State<SessionScreen> {
         _sessionStartedAt = DateTime.now();
         _sessionError = null;
       });
-      _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (!mounted || _isFinishing) {
-          timer.cancel();
-          return;
-        }
-        _checkTraceFreshness();
-        if (_remainingSeconds <= 1) {
-          setState(() => _remainingSeconds = 0);
-          unawaited(_finishSession());
-        } else {
-          setState(() => _remainingSeconds--);
-        }
-      });
+      _startCountdownTimer();
     } catch (error) {
       _isStarting = false;
-      _setSessionError(error.toString());
+      _handleSdkFailure(error);
+    }
+  }
+
+  void _startCountdownTimer() {
+    _countdownTimer?.cancel();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _isFinishing) {
+        timer.cancel();
+        return;
+      }
+      _checkTraceFreshness();
+      if (_remainingSeconds <= 1) {
+        setState(() => _remainingSeconds = 0);
+        unawaited(_finishSession());
+      } else {
+        setState(() => _remainingSeconds--);
+      }
+    });
+  }
+
+  Future<void> _retrySession() async {
+    if (_isStarting || _isFinishing) return;
+    setState(() {
+      _isStarting = true;
+      _sessionError = null;
+      _sdkErrorDetails = null;
+    });
+    try {
+      final granted = await _spectra.requestCameraPermission();
+      if (!granted) {
+        throw StateError('Camera permission was not granted.');
+      }
+      _cameraGranted = true;
+      await _spectra.reset();
+      await _spectra.configure(_smartSpectraConfig);
+      _resetSessionSignalState();
+      await _spectra.start();
+      if (!mounted) return;
+      setState(() {
+        _isPrepared = true;
+        _isRunning = true;
+        _isStarting = false;
+        _sessionStartedAt = DateTime.now();
+        _sdkStatus = ProcessingStatus.running;
+        _sessionError = null;
+        _sdkErrorDetails = null;
+      });
+      _startCountdownTimer();
+    } catch (error) {
+      _isStarting = false;
+      _handleSdkFailure(error);
     }
   }
 
@@ -293,6 +331,20 @@ class _SessionScreenState extends State<SessionScreen> {
     setState(() => _sessionError = message);
   }
 
+  void _handleSdkFailure(Object error) {
+    if (!mounted) return;
+    setState(() {
+      _isStarting = false;
+      _sdkStatus = ProcessingStatus.error;
+      _sessionError = 'SmartSpectra stopped after a camera or SDK error.';
+      _sdkErrorDetails = error is SmartSpectraException
+          ? '${error.runtimeType}: code=${error.code.name}, '
+              'retryable=${error.retryable}\n${error.message}'
+          : '${error.runtimeType}: $error';
+      _markTrackingLost('Waiting for the camera to recover.');
+    });
+  }
+
   String get _countdownLabel {
     final minutes = (_remainingSeconds ~/ 60).toString().padLeft(2, '0');
     final seconds = (_remainingSeconds % 60).toString().padLeft(2, '0');
@@ -363,6 +415,8 @@ class _SessionScreenState extends State<SessionScreen> {
       _sdkStatus = status;
       if (status == ProcessingStatus.error) {
         _sessionError = 'SmartSpectra stopped after a camera or SDK error.';
+        _sdkErrorDetails ??=
+            'ProcessingStatus.error was received without an exception payload.';
         _markTrackingLost('Waiting for the camera to recover.');
       } else if (status == ProcessingStatus.running) {
         _sessionError = null;
@@ -436,7 +490,24 @@ class _SessionScreenState extends State<SessionScreen> {
             ),
             if (_sessionError != null) ...[
               const SizedBox(height: 10),
-              _SessionNotice(message: _sessionError!, isError: true),
+              _SessionNotice(
+                message: _sessionError!,
+                isError: true,
+                details: _sdkErrorDetails,
+              ),
+              if (_sdkStatus == ProcessingStatus.error) ...[
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _isStarting ? null : _retrySession,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(
+                      _isStarting ? 'Restarting session' : 'Retry session',
+                    ),
+                  ),
+                ),
+              ],
             ] else if (_framingHint != null) ...[
               const SizedBox(height: 10),
               _SessionNotice(message: _framingHint!, isError: false),
@@ -606,10 +677,15 @@ class _CameraPlaceholder extends StatelessWidget {
 }
 
 class _SessionNotice extends StatelessWidget {
-  const _SessionNotice({required this.message, required this.isError});
+  const _SessionNotice({
+    required this.message,
+    required this.isError,
+    this.details,
+  });
 
   final String message;
   final bool isError;
+  final String? details;
 
   @override
   Widget build(BuildContext context) {
@@ -626,12 +702,28 @@ class _SessionNotice extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            message,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: color,
-                  height: 1.4,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                message,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: color,
+                      height: 1.4,
+                    ),
+              ),
+              if (details != null) ...[
+                const SizedBox(height: 4),
+                SelectableText(
+                  details!,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: CadenceColors.secondaryText,
+                        fontFamily: 'monospace',
+                        height: 1.35,
+                      ),
                 ),
+              ],
+            ],
           ),
         ),
       ],
